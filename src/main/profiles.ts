@@ -308,6 +308,7 @@ import { inputReadiness, underlaysSurvive, viewShown } from './input-underlay'
 import { locationAuthStatus, requestLocationAuthorization } from './mac-location'
 import { extractionScript, type SkillSource } from './skills'
 import { allowQuitNow, suppressQuitPrompt } from './quit'
+import { useProfileLauncherAppId } from './profile-launcher'
 import {
   type AppSettings,
   withHomeUrl,
@@ -1794,6 +1795,12 @@ export class ProfileManager {
       savedBounds,
       displays.map((d) => d.workArea)
     )
+    // Linux/Wayland: the window takes its profile launcher's app_id, read by
+    // Chromium inside the constructor (profile-launcher.ts).
+    const restoreDesktopName =
+      process.platform === 'linux'
+        ? useProfileLauncherAppId(profile.id, (name) => app.setDesktopName(name))
+        : null
     const window = new BrowserWindow({
       // Size is safe to pass to the constructor; POSITION is applied via setBounds
       // after creation (below): on macOS, constructor x/y is unreliable for placing
@@ -1818,6 +1825,7 @@ export class ProfileManager {
         partition: CHROME_PARTITION
       }
     })
+    restoreDesktopName?.()
     // Name the window after its profile. Mira is frameless so nothing draws this
     // title, but macOS uses it everywhere the app does not: Mission Control, the
     // Window menu, and the accessibility API a script drives. Chromium otherwise

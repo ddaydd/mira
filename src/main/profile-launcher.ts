@@ -7,6 +7,12 @@
 // Plasma 5.27 X11: set by hand on the Termix window, the window moved onto its
 // launcher). Electron only sets the class app-wide, so the property is written
 // with `xprop` once the window is shown.
+//
+// Wayland (Plasma 6, 2026-12): no X11 property to write. The window's identity
+// is its xdg `app_id`, which Chromium reads from the desktop name at the moment
+// the window is CREATED (measured 2026-12-11, Electron 44.7.2: two windows made
+// around an `app.setDesktopName` switch got two app_ids). So the desktop name is
+// pointed at the profile's launcher just for the constructor, then put back.
 
 import { execFile } from 'child_process'
 import { readdirSync, readFileSync } from 'fs'
@@ -71,6 +77,9 @@ function readDesktopEntries(): DesktopEntry[] {
 /** Point `window` at its profile's launcher, if one exists. Best effort: no
  * xprop, no X11 (Wayland) or no launcher all leave the window as it is. */
 export function bindWindowToProfileLauncher(window: BrowserWindow, profileId: string): void {
+  // Wayland: the app_id was set at creation (useProfileLauncherAppId), and the
+  // native handle is not an X11 window id — xprop must not be pointed at it.
+  if (process.env.XDG_SESSION_TYPE === 'wayland' || process.env.WAYLAND_DISPLAY) return
   const desktopId = launcherForProfile(profileId, readDesktopEntries())
   if (!desktopId || window.isDestroyed()) return
   const handle = window.getNativeWindowHandle()
@@ -92,4 +101,20 @@ export function bindWindowToProfileLauncher(window: BrowserWindow, profileId: st
       if (error) console.warn(`[profile-launcher] xprop failed: ${error.message}`)
     }
   )
+}
+
+/** The app-wide desktop name (package.json `desktopName`). */
+const DEFAULT_DESKTOP_NAME = 'mira.desktop'
+
+/** Wayland: make the window about to be created carry its profile launcher's
+ * app_id. Call right before `new BrowserWindow`, and call the returned function
+ * right after it, so every other window and the portals keep Mira's own name. */
+export function useProfileLauncherAppId(
+  profileId: string,
+  setDesktopName: (name: string) => void
+): () => void {
+  const desktopId = launcherForProfile(profileId, readDesktopEntries())
+  if (!desktopId) return () => {}
+  setDesktopName(`${desktopId}.desktop`)
+  return () => setDesktopName(DEFAULT_DESKTOP_NAME)
 }

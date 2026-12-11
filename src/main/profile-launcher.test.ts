@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { applicationDirs, launcherForProfile } from './profile-launcher'
+import { describe, it, expect, vi } from 'vitest'
+import { applicationDirs, launcherForProfile, useProfileLauncherAppId } from './profile-launcher'
 
 const entry = (file: string, exec: string): { file: string; content: string } => ({
   file,
@@ -42,5 +42,13 @@ describe('applicationDirs', () => {
       '/d/applications',
       '/s/applications'
     ])
+  })
+})
+
+describe('useProfileLauncherAppId', () => {
+  it('leaves the desktop name alone for a profile without a launcher', () => {
+    const set = vi.fn()
+    useProfileLauncherAppId('no-such-profile-0000', set)()
+    expect(set).not.toHaveBeenCalled()
   })
 })
